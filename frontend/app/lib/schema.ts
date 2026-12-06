@@ -121,7 +121,7 @@ export const createTaskSchema = z.object({
         .enum(["Low", "Medium", "High"])
         .default("Medium"),
 
-    assignee: z
+    assignees: z
         .string()
         .min(1, "Please select an assignee"),
 

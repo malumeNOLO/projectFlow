@@ -74,7 +74,7 @@ import Task from "../models/task.js";
         await project.save();
 
         const populatedTask = await Task.findById(task._id)
-            .populate("assignee", "name email profilePicture");
+            .populate("assignees", "name profilePicture");
 
         return res.status(201).json({
             message: "Task created successfully",
@@ -102,11 +102,9 @@ export const updateTask = async (req, res) => {
         });
       }
   
-      const task = await Task.findByIdAndUpdate(
-        taskId,
-        { status },
-        { new: true, runValidators: true }
-      );
+      const task = await Task.findById(taskId)
+        .populate("assignees", "name email")
+        .populate("createdBy", "name email");
   
       if (!task) {
         return res.status(404).json({
@@ -130,7 +128,7 @@ export const getTaskById = async (req, res) => {
     const { taskId } = req.params;
 
     const task = await Task.findById(taskId)
-    .populate("assignee", "name profilePicture")
+    .populate("assignees", "name profilePicture")
     .populate("watchers", "name profilePicture");
 
   if (!task) {

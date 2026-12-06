@@ -63,7 +63,7 @@ export const CreateTaskDialog = ({
     description: "",
     status: "To Do",
     priority: "Medium",
-    assignee: "",
+    assignees: "",
     dueDate: "",
   },
 });
@@ -194,20 +194,20 @@ export const CreateTaskDialog = ({
               </Field>
             </div>
 
-            {/* Assignee */}
-            <Field data-invalid={!!form.formState.errors.assignee}>
-              <FieldLabel htmlFor="assignee">Assign To</FieldLabel>
+            {/* Assignees */}
+            <Field data-invalid={!!form.formState.errors.assignees}>
+              <FieldLabel htmlFor="assignees">Assign To</FieldLabel>
               <Select
-                value={form.watch("assignee")}
+                value={form.watch("assignees")}
                 onValueChange={(value) =>
-                  form.setValue("assignee", value, {
+                  form.setValue("assignees", value, {
                     shouldValidate: true,
                   })
                 }
               >
                 <SelectTrigger
-                  id="assignee"
-                  aria-invalid={!!form.formState.errors.assignee}
+                  id="assignees"
+                  aria-invalid={!!form.formState.errors.assignees}
                 >
                   <SelectValue placeholder="Select a project member" />
                 </SelectTrigger>
@@ -217,13 +217,13 @@ export const CreateTaskDialog = ({
                       key={member.user._id}
                       value={member.user._id}
                     >
-                      {member.user.name || member.user.email}
+                      {member.user.username || member.user.email}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <FieldError
-                errors={[form.formState.errors.assignee]}
+                errors={[form.formState.errors.assignees]}
               />
             </Field>
 

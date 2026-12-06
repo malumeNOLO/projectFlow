@@ -83,7 +83,7 @@ const createProject = async (req, res) => {
         // Populate project members with their user details
         await newProject.populate(
             "members.user",
-            "username email profilePicture"
+            "username  profilePicture"
         );
 
         return res.status(201).json(newProject);
@@ -101,7 +101,7 @@ const getProjectDetails = async (req, res) => {
         const { projectId } = req.params;
 
         const project = await Project.findById(projectId)
-            .populate("members.user", "username email profilePicture");
+            .populate("members.user", "username profilePicture");
 
         if (!project) {
             return res.status(404).json({
@@ -135,7 +135,7 @@ const getProjectTasks = async (req, res) => {
         const { projectId } = req.params;
 
         const project = await Project.findById(projectId)
-            .populate("members.user", "username email profilePicture");
+            .populate("members.user", "username profilePicture");
 
         if (!project) {
             return res.status(404).json({
@@ -158,7 +158,7 @@ const getProjectTasks = async (req, res) => {
             project: projectId,
             isArchived: { $ne: true },
         })
-            .populate("assignee", "username email profilePicture")
+            .populate("assignees", "username profilePicture")
             .sort({ createdAt: -1 });
 
         return res.status(200).json({

@@ -31,11 +31,12 @@ const taskSchema = new Schema(
       default: "Medium",
     },
 
-    assignee: {
+    assignees:[
+      {
       type: Schema.Types.ObjectId,
       ref: "User",
-      required: true,
-    },
+      },
+    ],
 
     watchers: [
       {
