@@ -8,7 +8,7 @@ const createWorkspace = async (req, res) => {
         const { name, description, color } = req.body;
 
         const workspace = await Workspace.create({
-            name,
+            username,
             description,
             color,
             owner: req.user._id,

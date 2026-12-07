@@ -97,32 +97,34 @@ export const TaskAssigneesSelector = ({
   const [dropDownOpen, setDropDownOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Support both the new assignees array and the old assignee field
-  const assignedUsers = useMemo(() => {
-    if (assignees !== undefined) {
-      return assignees;
-    }
+  // Support populated assignees and legacy task assignment
+const assignedUsers = useMemo(() => {
+  // Prefer populated assignees passed from the parent
+  if (assignees && assignees.length > 0) {
+    return assignees;
+  }
 
-    if (taskData.assignees?.length) {
-      return taskData.assignees;
-    }
+  // Use assignees stored on the task
+  if (taskData.assignees && taskData.assignees.length > 0) {
+    return taskData.assignees;
+  }
 
-    // Legacy task assignment
-    if (taskData.assignee) {
-      return [taskData.assignee];
-    }
+  // Support older tasks with a single assignee
+  if (taskData.assignee) {
+    return [taskData.assignee];
+  }
 
-    return [];
-  }, [assignees, taskData.assignees, taskData.assignee]);
+  return [];
+}, [assignees, taskData.assignees, taskData.assignee]);
 
-  // Synchronize selected IDs with task data
-  useEffect(() => {
-    const ids = assignedUsers
-      .map((user) => getUserId(user))
-      .filter(Boolean);
+// Synchronize selected IDs with task data
+useEffect(() => {
+  const ids = assignedUsers
+    .map((user) => getUserId(user))
+    .filter(Boolean);
 
-    setSelectedIds([...new Set(ids)]);
-  }, [assignedUsers]);
+  setSelectedIds([...new Set(ids)]);
+}, [task._id, assignedUsers]);
 
   // All valid project member IDs
   const projectMemberIds = useMemo(() => {
@@ -157,18 +159,20 @@ export const TaskAssigneesSelector = ({
     return userId && selectedIds.includes(userId);
   });
 
-  // Save selected assignees to backend through parent callback
   const handleSave = async () => {
+  
     if (!onSave) {
       return;
     }
-
+  
     try {
       setIsSaving(true);
-
+  
       await onSave(selectedIds);
-
+  
       setDropDownOpen(false);
+    } catch (error) {
+      console.error("Failed to save assignees", error);
     } finally {
       setIsSaving(false);
     }
@@ -314,7 +318,7 @@ export const TaskAssigneesSelector = ({
             <button
               type="button"
               onClick={handleSave}
-              disabled={!onSave || isSaving}
+              disabled={isSaving}
               className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSaving ? "Saving..." : "Save Assignees"}

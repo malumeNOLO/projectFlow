@@ -74,7 +74,7 @@ import Task from "../models/task.js";
         await project.save();
 
         const populatedTask = await Task.findById(task._id)
-            .populate("assignees", "name profilePicture");
+            .populate("assignees", "username profilePicture");
 
         return res.status(201).json({
             message: "Task created successfully",
@@ -103,8 +103,8 @@ export const updateTask = async (req, res) => {
       }
   
       const task = await Task.findById(taskId)
-        .populate("assignees", "name email")
-        .populate("createdBy", "name email");
+        .populate("assignees", "username email")
+        .populate("createdBy", "username email");
   
       if (!task) {
         return res.status(404).json({
@@ -128,8 +128,8 @@ export const getTaskById = async (req, res) => {
     const { taskId } = req.params;
 
     const task = await Task.findById(taskId)
-    .populate("assignees", "name profilePicture")
-    .populate("watchers", "name profilePicture");
+    .populate("assignees", "username profilePicture")
+    .populate("watchers", "username profilePicture");
 
   if (!task) {
     return res.status(404).json({
@@ -138,7 +138,7 @@ export const getTaskById = async (req, res) => {
   }
 
   const project = await Project.findById(task.project)
-  .populate("members.user", "name profilePicture");
+  .populate("members.user", "username profilePicture");
 
     return res.status(200).json({task, project});
   } catch (error) {
