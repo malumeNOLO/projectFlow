@@ -1,6 +1,8 @@
 
 import type { ProjectMemberRole, Task, User } from "@/types";
 import { useEffect, useMemo, useState } from "react";
+import { useUpdateTaskAssigneesMutation } from "@/hooks/use-tasks";
+import { toast } from "sonner";
 
 import {
   Avatar,
@@ -10,18 +12,11 @@ import {
 
 interface TaskAssigneesSelectorProps {
   task: Task;
-
-  // Populated task assignees, if provided by the parent
   assignees?: User[];
-
-  // Project members
   projectMembers?: {
     user: User;
     role: ProjectMemberRole;
   }[];
-
-  // Pass this callback to save selected assignees to the backend
-  onSave?: (assigneeIds: string[]) => void | Promise<void>;
 }
 
 type UserWithOptionalFields = User & {
@@ -35,7 +30,9 @@ type TaskWithLegacyAssignee = Task & {
   assignees?: (User | string)[];
 };
 
-const getUserId = (user: User | string | undefined | null): string => {
+const getUserId = (
+  user: User | string | undefined | null
+): string => {
   if (!user) return "";
 
   if (typeof user === "string") {
@@ -89,44 +86,46 @@ export const TaskAssigneesSelector = ({
   task,
   assignees,
   projectMembers = [],
-  onSave,
 }: TaskAssigneesSelectorProps) => {
   const taskData = task as TaskWithLegacyAssignee;
+
+  const { mutate } = useUpdateTaskAssigneesMutation();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [dropDownOpen, setDropDownOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Support populated assignees and legacy task assignment
-const assignedUsers = useMemo(() => {
-  // Prefer populated assignees passed from the parent
-  if (assignees && assignees.length > 0) {
-    return assignees;
-  }
+  // Get current task assignees, including legacy single assignee
+  const assignedUsers = useMemo(() => {
+    if (assignees !== undefined) {
+      return assignees;
+    }
 
-  // Use assignees stored on the task
-  if (taskData.assignees && taskData.assignees.length > 0) {
-    return taskData.assignees;
-  }
+    if (Array.isArray(taskData.assignees)) {
+      return taskData.assignees;
+    }
 
-  // Support older tasks with a single assignee
-  if (taskData.assignee) {
-    return [taskData.assignee];
-  }
+    if (taskData.assignee) {
+      return [taskData.assignee];
+    }
 
-  return [];
-}, [assignees, taskData.assignees, taskData.assignee]);
+    return [];
+  }, [
+    assignees,
+    taskData.assignees,
+    taskData.assignee,
+  ]);
 
-// Synchronize selected IDs with task data
-useEffect(() => {
-  const ids = assignedUsers
-    .map((user) => getUserId(user))
-    .filter(Boolean);
+  // Initialize selected IDs from the task
+  useEffect(() => {
+    const ids = assignedUsers
+      .map((user) => getUserId(user))
+      .filter(Boolean);
 
-  setSelectedIds([...new Set(ids)]);
-}, [task._id, assignedUsers]);
+    setSelectedIds([...new Set(ids)]);
+  }, [task._id, assignedUsers]);
 
-  // All valid project member IDs
+  // Get project member IDs
   const projectMemberIds = useMemo(() => {
     return projectMembers
       .map((member) => getUserId(member.user))
@@ -143,7 +142,7 @@ useEffect(() => {
     setSelectedIds([]);
   };
 
-  // Toggle one member
+  // Toggle a member's assignment
   const handleToggleAssignee = (userId: string) => {
     setSelectedIds((previous) =>
       previous.includes(userId)
@@ -152,31 +151,54 @@ useEffect(() => {
     );
   };
 
-  // Find selected members from the project member list
-  const selectedMembers = projectMembers.filter((member) => {
-    const userId = getUserId(member.user);
+  // Find selected members
+  const selectedMembers = projectMembers.filter(
+    (member) => {
+      const userId = getUserId(member.user);
 
-    return userId && selectedIds.includes(userId);
-  });
+      return userId && selectedIds.includes(userId);
+    }
+  );
 
-  const handleSave = async () => {
-  
-    if (!onSave) {
+  // Save assignees
+  const handleSave = () => {
+    if (!task._id) {
+      toast.error("Task ID is missing");
       return;
     }
   
-    try {
-      setIsSaving(true);
-  
-      await onSave(selectedIds);
-  
-      setDropDownOpen(false);
-    } catch (error) {
-      console.error("Failed to save assignees", error);
-    } finally {
-      setIsSaving(false);
+    if (!task.project) {
+      toast.error("Project ID is missing");
+      return;
     }
-  };
+  
+    setIsSaving(true);
+  
+    mutate(
+      {
+        taskId: task._id,
+        projectId: String(task.project),
+        status: task.status,
+        assignees: selectedIds,
+      },
+      {
+        onSuccess: () => {
+          setDropDownOpen(false);
+          toast.success("Assignees updated successfully");
+        },
+        onError: (error: any) => {
+          const errorMessage =
+            error.response?.data?.message ||
+            "An error occurred while updating assignees";
+  
+          toast.error(errorMessage);
+        },
+        onSettled: () => {
+          setIsSaving(false);
+        },
+      }
+    );
+  };  
 
   return (
     <div className="mb-6">
@@ -224,7 +246,9 @@ useEffect(() => {
       {/* Dropdown toggle */}
       <button
         type="button"
-        onClick={() => setDropDownOpen((previous) => !previous)}
+        onClick={() =>
+          setDropDownOpen((previous) => !previous)
+        }
         className="rounded-md border px-3 py-2 text-sm hover:bg-gray-100"
       >
         {dropDownOpen
@@ -240,7 +264,10 @@ useEffect(() => {
             <button
               type="button"
               onClick={handleSelectAll}
-              disabled={projectMemberIds.length === 0}
+              disabled={
+                projectMemberIds.length === 0 ||
+                isSaving
+              }
               className="text-xs text-blue-600 disabled:opacity-50"
             >
               Select all
@@ -249,7 +276,10 @@ useEffect(() => {
             <button
               type="button"
               onClick={handleUnSelectAll}
-              disabled={selectedIds.length === 0}
+              disabled={
+                selectedIds.length === 0 ||
+                isSaving
+              }
               className="text-xs text-red-600 disabled:opacity-50"
             >
               Unselect all
@@ -284,6 +314,7 @@ useEffect(() => {
                     <input
                       type="checkbox"
                       checked={selectedIds.includes(userId)}
+                      disabled={isSaving}
                       onChange={() =>
                         handleToggleAssignee(userId)
                       }
@@ -321,7 +352,9 @@ useEffect(() => {
               disabled={isSaving}
               className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isSaving ? "Saving..." : "Save Assignees"}
+              {isSaving
+                ? "Saving..."
+                : "Save Assignees"}
             </button>
           </div>
         </div>

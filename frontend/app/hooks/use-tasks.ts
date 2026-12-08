@@ -95,3 +95,31 @@ export const useUpdateTaskDescriptionMutation = () => {
     },
   });
 };
+
+export const useUpdateTaskAssigneesMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: {
+      taskId: string;
+      projectId: string;
+      status: "To Do" | "In Progress" | "Done";
+      assignees: string[];
+    }) =>
+      updateData(`/tasks/${data.taskId}`, {
+        status: data.status,
+        assignees: data.assignees,
+      }),
+
+    onSuccess: async (_response, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["task", variables.taskId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["project", variables.projectId],
+        }),
+      ]);
+    },
+  });
+};

@@ -376,3 +376,69 @@ export const updateTaskStatus = async (req, res) => {
       });
   }
 };
+
+export const updateTaskAssignees = async (req, res) => {
+    try {
+      const { taskId } = req.params;
+      const { assignees } = req.body;
+  
+      if (!Array.isArray(assignees)) {
+        return res.status(400).json({
+          message: "Assignees must be an array",
+        });
+      }
+  
+      const task = await Task.findById(taskId);
+  
+      if (!task) {
+        return res.status(404).json({
+          message: "Task not found",
+        });
+      }
+  
+      const project = await Project.findById(task.project);
+  
+      if (!project) {
+        return res.status(404).json({
+          message: "Project not found",
+        });
+      }
+  
+      // Verify every selected user is a project member.
+      const projectMemberIds = project.members.map((member) =>
+        String(member.user?._id ?? member.user)
+      );
+  
+      const invalidAssignee = assignees.some(
+        (userId) => !projectMemberIds.includes(String(userId))
+      );
+  
+      if (invalidAssignee) {
+        return res.status(400).json({
+          message: "All assignees must be project members",
+        });
+      }
+  
+      // Save selected users. An empty array means Unassigned.
+      task.assignees = assignees;
+  
+      // Clear the old single-assignee field, if your schema still uses it.
+      task.assignee = undefined;
+  
+      await task.save();
+  
+      const updatedTask = await Task.findById(taskId)
+        .populate("assignees", "username profilePicture");
+  
+      return res.status(200).json({
+        message: "Assignees updated successfully",
+        task: updatedTask,
+      });
+    } catch (error) {
+      return res.status(500).json({
+        message: "Failed to update assignees",
+        error: error.message,
+      });
+    }
+  };
+
